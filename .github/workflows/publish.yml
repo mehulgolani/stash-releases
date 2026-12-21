@@ -1,0 +1,41 @@
+# Publishes a Stash APK as a release. Runs only when a branch named publish/<version> is pushed.
+name: Publish Stash
+on:
+  push:
+    branches: ["publish/**"]
+permissions:
+  contents: write
+concurrency: publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      KEY: f4bb61780754c2cbfc4a5ac027ea3ca24b97988738a1cdb3bf98191dedb6ae65
+    steps:
+      - uses: actions/checkout@v6
+      - name: Join and check the APK
+        run: |
+          set -euo pipefail
+          V=$(cat upload/version)
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          APK="stash-v$V.apk"
+          cat upload/part.* > "$APK"
+          echo "$(cat upload/sha256)  $APK" | sha256sum -c -
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$T/apksigner" verify --print-certs "$APK" > cert.txt
+          grep -q "SHA-256 digest: $KEY" cert.txt
+          "$T/aapt" dump badging "$APK" > info.txt
+          grep -q "^package: name='app.stash' .*versionName='$V'" info.txt
+          echo "V=$V" >> "$GITHUB_ENV"
+      - name: Publish
+        run: |
+          set -euo pipefail
+          if [ -e upload/test ]; then echo "Test only, nothing published"; exit 0; fi
+          gh release create "v$V" "stash-v$V.apk" --draft --target main --title "Stash $V" --notes-file upload/notes.md
+          gh release edit "v$V" --draft=false --latest
+      - name: Remove the upload branch
+        if: always()
+        run: git push origin --delete "$GITHUB_REF_NAME"
