@@ -2,6 +2,8 @@
 
 Android app files (APK) for Stash. The app looks here when you tap **Settings › App update**.
 
+Website: **[mehulgolani.github.io/stash-releases](https://mehulgolani.github.io/stash-releases/)** (files in `docs/`)
+
 **[Get the latest version](https://github.com/mehulgolani/stash-releases/releases/latest)**
 
 ## Install
